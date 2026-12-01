@@ -14,7 +14,7 @@ kumu 追加 github.com/suru-lang/postgresql
 
 「蔵」 (suru-lang/db) comes along as a dependency. libpq is required on the system (the `外部依存` in 組.suru; if it is missing, kumu shows how to install it and stops).
 
-Suru 0.9.1 or later is required (the library writes its C functions with 「以下は外部の入出力動作です … 以上です」).
+Suru 0.9.1 or later is required (the library writes its C functions with 「以下は外部の入出力動作です … 以上です」). Version 0.3.0 and later load 「十進」, so they need the version of Suru after 0.14.0.
 
 - macOS: `brew install libpq`, then `export PKG_CONFIG_PATH="$(brew --prefix libpq)/lib/pkgconfig"`
 - Debian, Ubuntu: `sudo apt install libpq-dev`
@@ -50,7 +50,7 @@ All the functions are those of 「蔵」 (see its README). Replacing `PostgreSQL
 1. **Connecting.** `先 を PostgreSQL駆動 で DB開封する` connects. `先` is a libpq connection string (`「host=localhost dbname=店 user=花子」` or `「postgresql://花子@localhost/店」`). With `「」`, libpq uses the environment variables `PGHOST`, `PGUSER`, `PGPASSWORD`, `PGDATABASE` and so on. After connecting it sets `client_min_messages` to WARNING, so NOTICE messages are not written to standard error.
 2. **Placeholders.** Statements are written with 「?」 as in all of 「蔵」. The driver changes them to `$1, $2, …` (leaving strings and quoted names alone) and passes the values separately with `PQexecParams`, so quotes in values can't break the SQL. Byte strings are sent as binary.
 3. **Several statements.** `DB実行する` without values uses `PQexec`, so several statements separated by 「;」 can be run at once.
-4. **Values read back.** Integer, decimal and numeric columns become `DB数`, boolean `DB真偽`, bytea `DBバイト列`, NULL `DB無`, and everything else `DB文字列` (as PostgreSQL writes it as text, e.g. dates).
+4. **Values read back.** Integer and floating-point columns become `DB数`. A numeric with a decimal point becomes `DB十進` with all its digits (`DB十進取出する` gives the `十進`), so amounts of money lose no digits; an integer numeric (like `sum` of a bigint column) stays `DB数`, which holds it exactly, and one with more than 18 digits becomes `DB文字列`. A `DB十進` is sent as its digits. Other columns: boolean `DB真偽`, bytea `DBバイト列`, NULL `DB無`, and everything else `DB文字列` (as PostgreSQL writes it as text, e.g. dates).
 5. **The last id.** `DB最終番号取得する` is `SELECT lastval()`: the value most recently taken from a sequence (such as a `BIGSERIAL` column) on the same connection. `INSERT … RETURNING 番号` with `DB問合する` also works.
 6. **Failures are runtime errors.** They carry PostgreSQL's message, like 「PostgreSQL で『SELEC 1』を実行するのに失敗しました(ERROR:  syntax error at or near "SELEC" …)」 ("failed to run 『SELEC 1』 in PostgreSQL (…)"), and are catchable with `試行する`. Results are freed even on failure.
 

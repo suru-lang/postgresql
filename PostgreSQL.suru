@@ -10,13 +10,15 @@
 # - `DB実行する` without values can run several statements separated by 「;」.
 # - `DB最終番号取得する` is SELECT lastval() (the sequence value last advanced on the same connection).
 # - After connecting, client_min_messages is set to WARNING, so NOTICE is not written to standard error.
-# - Values read: integers, decimals and numeric are `DB数`, boolean is `DB真偽`, bytea is `DBバイト列`, and the rest are `DB文字列`.
+# - Values read: integers and floating-point numbers are `DB数`, numeric with a point is `DB十進` with all its digits (an integer numeric, like a sum of bigint, is `DB数`; one with more than the 18 digits of a 十進 is `DB文字列`), boolean is `DB真偽`, bytea is `DBバイト列`, and the rest are `DB文字列`.
+# - A `DB十進` is sent as its digits, so numeric columns keep them.
 #
 # A failure is a runtime error such as 「PostgreSQL で『SELEC 1』を実行するのに失敗しました(ERROR:  syntax error at or near "SELEC" …)」, which `試行する` can catch.
 外部の「pq」 を 読み込む
 外部の「c」 を 読み込む
 「標準」 を 読み込んで 使う
 「蔵」 を 読み込んで 使う
+「十進」 を 読み込む
 
 # --- C の関数 ---
 
@@ -131,6 +133,7 @@ DB値 を PG送り形にする は PG送り
 DB無 を PG送り形にする とは 偽 と （空 を バイト列組立する） と 0 と 0 の PG送り
 （n の DB数） を PG送り形にする とは 真 と （（n を 文字列化する） を バイト列にする） と 0 と 0 の PG送り
 （s の DB文字列） を PG送り形にする とは 真 と （s を バイト列にする） と 0 と 0 の PG送り
+（d の DB十進） を PG送り形にする とは 真 と （（d を 十進内の十進文字列にする） を バイト列にする） と 0 と 0 の PG送り
 （b の DBバイト列） を PG送り形にする とは 真 と b と （b を バイト長にする） と 1 の PG送り
 （v の DB真偽） を PG送り形にする とは 真 と （（もし v ならば 「true」 そうでなければ 「false」） を バイト列にする） と 0 と 0 の PG送り
 
@@ -223,12 +226,27 @@ r を 型群 で i に j から 蓄 より PG一値読取する とは 入出力
 文字列 を 数 で PG値にする は DB値
 文 を 16 で PG値にする とは （文 = 「t」） の DB真偽
 文 を 17 で PG値にする とは （文 を PG十六進読取する） の DBバイト列
+# numeric: an integer (no point, 18 digits or fewer, like the sum of a bigint column) is a `DB数`, which holds it exactly; one with a point is a `DB十進`;
+# one with more digits than a 十進 holds (or NaN) is a `DB文字列`, so no digit is lost.
+文 を 1700 で PG値にする とは
+  もし （文 が 「.」 を 含有である） = 偽 かつ （文 が 整数字である） ならば （文 を 数値にする） の DB数
+  そうでなければ もし （文 を 十進内の十進読取する） が
+    d の 成功 ならば d の DB十進
+    理由 の 失敗 ならば 文 の DB文字列
 文 を 型 で PG値にする とは
   もし 型 が PG数型である ならば （文 を 数値にする） の DB数 そうでなければ 文 の DB文字列
 
-# int8・int2・int4・oid・float4・float8・numeric
+# Whether the string is an integer of 18 digits or fewer, with or without 「-」.
+文字列 が 整数字である は 真偽
+文 が 整数字である とは 本体 != 「」 かつ 本体 の 長さ <= 18 かつ （本体 を 文字分解する） が 数字字であること で 全部真である
+ただし 本体 とは もし 文 が 「-」 で 先頭一致である ならば 文 から 1 を 先頭削除する そうでなければ 文
+
+文字列 が 数字字である は 真偽
+c が 数字字である とは （c を 文字コードにする） >= 48 かつ （c を 文字コードにする） <= 57
+
+# int8・int2・int4・oid・float4・float8 (numeric is read as a 十進)
 数 が PG数型である は 真偽
-型 が PG数型である とは （20 と 21 と 23 と 26 と 700 と 701 と 1700） が 型 を 含有である
+型 が PG数型である とは （20 と 21 と 23 と 26 と 700 と 701） が 型 を 含有である
 
 # bytea の文字の形「\x01ff」をバイト列にする
 文字列 を PG十六進読取する は バイト列
@@ -253,4 +271,4 @@ PG確保する と PG解放する と PG低接続する と PG低状態取得す
   PG最終番号取得する と PG送信する と PG差込送信する と PG値群書込する と PG一値書込する と PG送り形にする と PG置場作成する と PG有置場作成する と
   PG結果確認する と PG失敗する と PG実行する と PG問合する と PG列名群読取する と PG一列名読取する と PG列型群読取する と PG一列型読取する と
   PG行群読取する と PG一行読取する と PG行値群読取する と PG一値読取する と PG値にする と PG数型である と PG十六進読取する と PG字対群にする と
-  PG十六進値にする は 非公開とする
+  PG十六進値にする と 整数字である と 数字字である は 非公開とする
