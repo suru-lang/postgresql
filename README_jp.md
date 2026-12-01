@@ -14,7 +14,7 @@ kumu 追加 github.com/suru-lang/postgresql
 
 「蔵」(suru-lang/db)も依存として一緒に入ります。システムに libpq が要ります(組.suru の `外部依存`。無ければ kumu が入れ方を出して止まります)。
 
-する 本体は 0.9.1 以上が要ります(ライブラリが C の関数を「以下は外部の入出力動作です … 以上です」で書くため)。
+する 本体は 0.9.1 以上が要ります(ライブラリが C の関数を「以下は外部の入出力動作です … 以上です」で書くため)。0.3.0 からは「十進」を読み込むので、0.14.0 の次の版が要ります。
 
 - macOS: `brew install libpq` して `export PKG_CONFIG_PATH="$(brew --prefix libpq)/lib/pkgconfig"`
 - Debian・Ubuntu: `sudo apt install libpq-dev`
@@ -50,7 +50,7 @@ DB行 を 品表示文にする は 文字列
 1. **つなぐ。** `先 を PostgreSQL駆動 で DB開封する` でつなぎます。`先` は libpq の接続文字列です(`「host=localhost dbname=店 user=花子」` や `「postgresql://花子@localhost/店」`)。`「」` なら、libpq が環境変数 `PGHOST`・`PGUSER`・`PGPASSWORD`・`PGDATABASE` などを使います。つないだら `client_min_messages` を WARNING にするので、NOTICE は標準エラーに出ません。
 2. **プレースホルダ。** 文は「蔵」のどこでも同じく「?」で書きます。駆動が `$1, $2, …` に書き換え(文字列と囲んだ名前の中はそのまま)、値は `PQexecParams` で別に渡すので、値の中の引用符が SQL を壊すことはありません。バイト列はバイナリで送ります。
 3. **何文でも。** 値のない `DB実行する` は `PQexec` を使うので、「;」で区切った何文でも一度に実行できます。
-4. **読んだ値。** 整数・小数・numeric の列は `DB数`、boolean は `DB真偽`、bytea は `DBバイト列`、NULL は `DB無`、ほかは `DB文字列`(日付などは PostgreSQL が文字で書いたもの)です。
+4. **読んだ値。** 整数と浮動小数点の列は `DB数` です。小数点のある numeric は桁のままの `DB十進`(`DB十進取出する` で `十進` になります)なので、金額の桁が落ちません。整数の numeric(bigint の列の `sum` など)はちょうど持てる `DB数` のまま、18 桁を超えるものは `DB文字列` です。`DB十進` は桁のまま送ります。ほかの列は、boolean は `DB真偽`、bytea は `DBバイト列`、NULL は `DB無`、ほかは `DB文字列`(日付などは PostgreSQL が文字で書いたもの)です。
 5. **最後の番号。** `DB最終番号取得する` は `SELECT lastval()` で、同じ接続で最後に連番(`BIGSERIAL` の列など)から取った値です。`INSERT … RETURNING 番号` を `DB問合する` で使うこともできます。
 6. **失敗は実行時エラー。** 「PostgreSQL で『SELEC 1』を実行するのに失敗しました(ERROR:  syntax error at or near "SELEC" …)」のように PostgreSQL の理由が付き、`試行する` で受け止められます。失敗しても結果は解放します。
 
